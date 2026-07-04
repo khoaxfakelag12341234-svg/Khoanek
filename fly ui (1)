@@ -1,0 +1,243 @@
+--[[
+  Script cho Mobile - Bản Tiếng Việt
+  Sử dụng nút ảo và cảm ứng
+--]]
+
+local P=game:GetService("Players")
+local R=game:GetService("RunService")
+local U=game:GetService("UserInputService")
+local W=game:GetService("Workspace")
+local TS=game:GetService("TweenService")
+local SG=game:GetService("StarterGui")
+
+local plr=P.LocalPlayer
+local char=plr.Character or plr.CharacterAdded:Wait()
+local hum=char:WaitForChild("Humanoid")
+local root=char:WaitForChild("HumanoidRootPart")
+
+-- Cấu hình
+local cfg={TocDo=50,TamBan=100,SatThuong=10,ThoiGianHoi=.0}
+local trangthai={bay=false,tukill=false,tuaim=false,tufarm=false,muctieu=nil,last=0,bv=nil,bg=nil}
+
+-- Tạo GUI trên mobile
+local function TaoGUI()
+    local manhinh=Instance.new("ScreenGui")
+    manhinh.Name="kaitokidgui"
+    manhinh.Parent=plr.PlayerGui or SG
+    
+    local nut={
+        {ten="Bay",phim="F",vitri=UDim2.new(0.05,0,0.5,0),mau=Color3.fromRGB(255,0,0)},
+        {ten="Kill",phim="G",vitri=UDim2.new(0.05,0,0.6,0),mau=Color3.fromRGB(255,165,0)},
+        {ten="Aim",phim="H",vitri=UDim2.new(0.05,0,0.7,0),mau=Color3.fromRGB(0,255,0)},
+        {ten="Farm",phim="J",vitri=UDim2.new(0.05,0,0.8,0),mau=Color3.fromRGB(0,100,255)},
+        {ten="KillAll",phim="K",vitri=UDim2.new(0.05,0,0.9,0),mau=Color3.fromRGB(128,0,128)}
+    }
+    
+    local function TaoNut(data)
+        local btn=Instance.new("TextButton")
+        btn.Size=UDim2.new(0,100,0,40)
+        btn.Position=data.vitri
+        btn.Text=data.ten.."\n["..data.phim.."]"
+        btn.TextSize=14
+        btn.BackgroundColor3=data.mau
+        btn.TextColor3=Color3.fromRGB(255,255,255)
+        btn.BorderSizePixel=2
+        btn.Parent=manhinh
+        
+        local active=false
+        btn.MouseButton1Click:Connect(function()
+            active=not active
+            btn.BackgroundColor3=active and Color3.fromRGB(0,255,0) or data.mau
+            btn.Text=data.ten..(active and " BẬT" or " TẮT")
+            
+            if data.phim=="F" then Bay()
+            elseif data.phim=="G" then trangthai.tukill=not trangthai.tukill
+            elseif data.phim=="H" then trangthai.tuaim=not trangthai.tuaim
+            elseif data.phim=="J" then trangthai.tufarm=not trangthai.tufarm; if not trangthai.tufarm then trangthai.muctieu=nil end
+            elseif data.phim=="K" then KillAll() end
+        end)
+        return btn
+    end
+    
+    for _,b in pairs(nut) do TaoNut(b) end
+    
+    -- Cần điều khiển bay
+    local nen=Instance.new("ImageLabel")
+    nen.Size=UDim2.new(0,120,0,120)
+    nen.Position=UDim2.new(0.85,0,0.7,0)
+    nen.BackgroundColor3=Color3.fromRGB(50,50,50)
+    nen.BackgroundTransparency=0.5
+    nen.Image="rbxassetid://3584637830"
+    nen.Parent=manhinh
+    
+    local can=Instance.new("ImageLabel")
+    can.Size=UDim2.new(0,40,0,40)
+    can.Position=UDim2.new(0.5,-20,0.5,-20)
+    can.BackgroundColor3=Color3.fromRGB(255,255,255)
+    can.BackgroundTransparency=0.3
+    can.Image="rbxassetid://3584637830"
+    can.Parent=nen
+    
+    local keo=false
+    local batdau=nil
+    local vitrican=nil
+    
+    nen.InputBegan:Connect(function(input)
+        if input.UserInputType==Enum.UserInputType.Touch then
+            keo=true
+            batdau=input.Position
+            vitrican=can.Position
+        end
+    end)
+    
+    nen.InputEnded:Connect(function(input)
+        if input.UserInputType==Enum.UserInputType.Touch then
+            keo=false
+            can:TweenPosition(UDim2.new(0.5,-20,0.5,-20), "Out", "Quad", 0.2, true)
+        end
+    end)
+    
+    U.TouchMoved:Connect(function(input)
+        if keo and trangthai.bay then
+            local delta=input.Position - batdau
+            local maxDist=40
+            local dist=math.min(delta.Magnitude, maxDist)
+            local goc=math.atan2(delta.Y, delta.X)
+            
+            local x=math.cos(goc)*dist
+            local y=math.sin(goc)*dist
+            
+            can.Position=UDim2.new(0.5,-20+x,0.5,-20+y)
+            
+            -- Điều khiển bay
+            local huong=Vector3.new(
+                x/maxDist,
+                -y/maxDist,
+                0
+            )
+            if trangthai.bv then
+                local f=root.CFrame.LookVector
+                local r=root.CFrame.RightVector
+                local u=Vector3.new(0,1,0)
+                local vel=(f*huong.Z + r*huong.X + u*huong.Y)*cfg.TocDo
+                trangthai.bv.Velocity= vel.Magnitude>1 and vel or Vector3.new(0,cfg.TocDo,0)
+            end
+        end
+    end)
+    
+    print("=== ĐÃ TẢI ĐIỀU KHIỂN MOBILE ===")
+end
+
+-- Hàm bay
+local function Bay()
+    trangthai.bay=not trangthai.bay
+    if trangthai.bay then
+        if trangthai.bv then trangthai.bv:Destroy() end
+        if trangthai.bg then trangthai.bg:Destroy() end
+        trangthai.bv=Instance.new("BodyVelocity")
+        trangthai.bv.MaxForce=Vector3.new(1,1,1)*1e6
+        trangthai.bv.Parent=root
+        trangthai.bg=Instance.new("BodyGyro")
+        trangthai.bg.MaxTorque=Vector3.new(1e6,1e6,1e6)
+        trangthai.bg.P=1e5
+        trangthai.bg.D=3000
+        trangthai.bg.CFrame=root.CFrame
+        trangthai.bg.Parent=root
+        trangthai.bv.Velocity=Vector3.new(0,cfg.TocDo,0)
+    else
+        if trangthai.bv then trangthai.bv:Destroy() trangthai.bv=nil end
+        if trangthai.bg then trangthai.bg:Destroy() trangthai.bg=nil end
+    end
+end
+
+-- Hàm kill all
+local function KillAll()
+    for _,v in pairs(P:GetPlayers())do
+        if v~=plr and v.Character then
+            local h=v.Character:FindFirstChild("Humanoid")
+            if h then h.Health=0 end
+        end
+    end
+end
+
+-- Tìm mục tiêu
+local function TimMucTieu()
+    local best,bestScore=nil,-math.huge
+    for _,v in pairs(P:GetPlayers())do
+        if v~=plr and v.Character then
+            local h=v.Character:FindFirstChild("Humanoid")
+            if h and h.Health>0 then
+                local d=(v.Character.HumanoidRootPart.Position-root.Position).Magnitude
+                if d<=cfg.TamBan then
+                    local s=1/(d+1)+(h.Health/h.MaxHealth)*.5
+                    if s>bestScore then bestScore=s best=v end
+                end
+            end
+        end
+    end
+    for _,v in pairs(W:GetChildren())do
+        if v:IsA("Model") and v:FindFirstChild("Humanoid") then
+            local h=v.Humanoid
+            if h and h.Health>0 and v:FindFirstChild("HumanoidRootPart")then
+                local d=(v.HumanoidRootPart.Position-root.Position).Magnitude
+                if d<=cfg.TamBan then
+                    local s=1/(d+1)*2
+                    if s>bestScore then bestScore=s best=v end
+                end
+            end
+        end
+    end
+    return best
+end
+
+-- Vòng lặp chính
+R.Heartbeat:Connect(function()
+    if trangthai.tufarm then
+        local t=TimMucTieu()
+        if t then trangthai.muctieu=t trangthai.tuaim=true trangthai.tukill=true end
+    end
+    
+    if trangthai.tuaim and trangthai.muctieu and trangthai.muctieu.Character then
+        local tr=trangthai.muctieu.Character:FindFirstChild("HumanoidRootPart")
+        if tr then
+            local tpos=tr.Position+Vector3.new(0,2,0)
+            local targetCF=CFrame.new(root.Position,tpos)
+            root.CFrame=root.CFrame:Lerp(targetCF,.3)
+            if trangthai.bg then trangthai.bg.CFrame=root.CFrame end
+        else trangthai.muctieu=nil end
+    end
+    
+    if trangthai.tukill and trangthai.muctieu and trangthai.muctieu.Character and tick()-trangthai.last>cfg.ThoiGianHoi then
+        local tr=trangthai.muctieu.Character:FindFirstChild("HumanoidRootPart")
+        local th=trangthai.muctieu.Character:FindFirstChild("Humanoid")
+        if tr and th and th.Health>0 then
+            local params=RaycastParams.new()
+            params.FilterType=Enum.RaycastFilterType.Blacklist
+            params.FilterDescendantsInstances={char}
+            local dir=(tr.Position-root.Position).Unit*cfg.TamBan
+            local hit=W:Raycast(root.Position,dir,params)
+            if hit and hit.Instance and hit.Instance:IsDescendantOf(trangthai.muctieu.Character) then
+                local remote=game:GetService("ReplicatedStorage"):FindFirstChild("AttackRemote")
+                if remote then remote:FireServer(trangthai.muctieu,{SatThuong=hum.MaxHealth*(cfg.SatThuong/100),Loai="Auto"})
+                else th.Health=th.Health-cfg.SatThuong*10 end
+                trangthai.last=tick()
+            end
+        end
+    end
+end)
+
+-- Tạo GUI cho mobile
+TaoGUI()
+
+-- Hướng dẫn
+print([[=== ĐIỀU KHIỂN MOBILE ===
+- Nhấn nút trên màn hình để bật/tắt
+- Kéo cần điều khiển (góc phải) để bay
+- Bật nút Bay trước mới bay được
+=== CHỨC NĂNG ===
+- Bay: Bật chế độ bay
+- Kill: Tự động tấn công
+- Aim: Tự động ngắm
+- Farm: Tự động tìm và tấn công
+- KillAll: Tiêu diệt tất cả
+=============================]])
