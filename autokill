@@ -1,0 +1,59 @@
+-- ========= Ultimate All-in-One =========
+local Players, RS, WS = game:GetService("Players"), game:GetService("RunService"), game:GetService("Workspace")
+local LP = Players.LocalPlayer
+local Char = LP.Character or LP.CharacterAdded:Wait()
+
+local State = {Kill = true, Win = true}
+
+-- GUI tạo trên Screen
+local gui = Instance.new("ScreenGui", LP.PlayerGui)
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.new(0,200,0,120)
+frame.Position = UDim2.new(0,10,0,10)
+frame.BackgroundColor3 = Color3.fromRGB(30,30,30)
+frame.Active = true
+frame.Draggable = true
+
+local btnK = Instance.new("TextButton", frame)
+btnK.Size = UDim2.new(0,180,0,30)
+btnK.Position = UDim2.new(0,10,0,10)
+btnK.Text = "AutoKill: ON"
+btnK.BackgroundColor3 = Color3.fromRGB(200,50,50)
+btnK.MouseButton1Click:Connect(function()
+    State.Kill = not State.Kill
+    btnK.Text = "AutoKill: " .. (State.Kill and "ON" or "OFF")
+end)
+
+local btnW = Instance.new("TextButton", frame)
+btnW.Size = UDim2.new(0,180,0,30)
+btnW.Position = UDim2.new(0,10,0,50)
+btnW.Text = "AutoWin: ON"
+btnW.BackgroundColor3 = Color3.fromRGB(50,200,50)
+btnW.MouseButton1Click:Connect(function()
+    State.Win = not State.Win
+    btnW.Text = "AutoWin: " .. (State.Win and "ON" or "OFF")
+end)
+
+-- Core loop
+RS.Heartbeat:Connect(function()
+    if not Char or not Char.HumanoidRootPart then return end
+    pcall(function()
+        -- Kill all
+        if State.Kill then
+            for _, plr in pairs(Players:GetPlayers()) do
+                if plr ~= LP and plr.Character and plr.Character:FindFirstChild("Humanoid") then
+                    plr.Character.Humanoid.Health = 0
+                end
+            end
+        end
+        -- Win teleport
+        if State.Win then
+            local finish = WS:FindFirstChild("Finish") or WS:FindFirstChild("Win")
+            if finish then
+                Char.HumanoidRootPart.CFrame = finish.CFrame + Vector3.new(0,2,0)
+            end
+        end
+    end)
+end)
+
+print("All-in-One Loaded. Use GUI to toggle.")
